@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { RoleDashboard } from "@/components/role-dashboard";
 import { UserManagement } from "@/components/user-management";
 import { TaskManagement } from "@/components/task-management";
+import { ReportUpload } from "@/components/report-upload";
 import { roleLabels, workflows } from "@/lib/data";
 import type { Role, Section, WorkflowStatus, WorkflowStepType } from "@/lib/types";
 
@@ -129,6 +130,7 @@ export function PharmacyOS({
           <p className="nav-label">Workspace</p>
           <button className={section === "overview" ? "nav-item active" : "nav-item"} onClick={() => { setSection("overview"); setMobileNav(false); }}><Icon name="grid"/><span>Overview</span></button>
           <button className={section === "tasks" ? "nav-item active" : "nav-item"} onClick={() => { setSection("tasks"); setMobileNav(false); }}><Icon name="tasks"/><span>Tasks</span></button>
+          <button className={section === "report-uploads" ? "nav-item active" : "nav-item"} onClick={() => { setSection("report-uploads"); setMobileNav(false); }}><Icon name="plus"/><span>Report uploads</span></button>
           {canManageWorkflows && <button className={section === "workflows" ? "nav-item active" : "nav-item"} onClick={() => { setSection("workflows"); setMobileNav(false); }}><Icon name="flow"/><span>Automations</span><em>{workflows.length}</em></button>}
         </nav>
         {canManageUsers && <nav aria-label="Administration"><p className="nav-label role-label">Administration</p><button className={section === "users" ? "nav-item active" : "nav-item"} onClick={() => { setSection("users"); setMobileNav(false); }}><Icon name="shield"/><span>User management</span></button></nav>}
@@ -136,10 +138,10 @@ export function PharmacyOS({
       </aside>
 
       <main className="main-area" inert={mobileNav && compactNav}>
-        <header className="topbar"><button ref={menuButton} className="mobile-menu" onClick={() => setMobileNav(!mobileNav)} aria-label="Open navigation" aria-expanded={mobileNav} aria-controls="workspace-navigation"><Icon name="menu"/></button><div className="crumb"><span>{role === "internal_platform_admin" ? "Platform" : "Your workspace"}</span><Icon name="chevron" size={13}/><b>{section === "overview" ? roleLabels[role] : section === "users" ? "User management" : section === "tasks" ? "Tasks" : "Automations"}</b></div><div className="top-actions"><div className="secure-badge"><Icon name="shield" size={14}/>Verified session</div></div></header>
+        <header className="topbar"><button ref={menuButton} className="mobile-menu" onClick={() => setMobileNav(!mobileNav)} aria-label="Open navigation" aria-expanded={mobileNav} aria-controls="workspace-navigation"><Icon name="menu"/></button><div className="crumb"><span>{role === "internal_platform_admin" ? "Platform" : "Your workspace"}</span><Icon name="chevron" size={13}/><b>{section === "overview" ? roleLabels[role] : section === "users" ? "User management" : section === "tasks" ? "Tasks" : section === "report-uploads" ? "Report uploads" : "Automations"}</b></div><div className="top-actions"><div className="secure-badge"><Icon name="shield" size={14}/>Verified session</div></div></header>
 
         {canManageUsers && <div hidden={section !== "users"}><UserManagement tenantId={tenantId} /></div>}
-        {section === "tasks" ? <TaskManagement /> : section === "users" ? null : section === "overview" ? (
+        {section === "report-uploads" ? <ReportUpload /> : section === "tasks" ? <TaskManagement /> : section === "users" ? null : section === "overview" ? (
           <RoleDashboard key={role} role={role} tenantId={tenantId} />
         ) : (
           <div className="workflow-preview-container"><div className="workflow-preview-banner">Workflow preview · Sample definitions only. Changes and tests do not run automations or modify backend records.</div><div className="automation-layout">
