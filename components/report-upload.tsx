@@ -158,8 +158,10 @@ export function ReportUpload() {
       return;
     }
 
-    if (!/\.(xlsx|xls)$/i.test(file.name)) {
-      setError("Only Excel files (.xlsx or .xls) are supported.");
+    if (!/\.(xlsx|xls|csv|pdf)$/i.test(file.name)) {
+      setError(
+        "Only Excel, CSV and PDF files (.xlsx, .xls, .csv, .pdf) are supported."
+      );
       return;
     }
 
@@ -223,7 +225,7 @@ export function ReportUpload() {
       <h2>Upload Report</h2>
 
       <p>
-        Select a pharmacy, an enabled report type and an Excel file.
+        Select a pharmacy, an enabled report type and a report file.
       </p>
 
       {loading && <p role="status">Loading upload options...</p>}
@@ -282,7 +284,7 @@ export function ReportUpload() {
           Report file
           <input
             type="file"
-            accept=".xlsx,.xls"
+            accept=".xlsx,.xls,.csv,.pdf"
             required
             disabled={uploading || pending}
             onChange={(event) => {
@@ -292,7 +294,9 @@ export function ReportUpload() {
           />
         </label>
 
-        <small>Supported formats: .xlsx, .xls. Maximum 100 MB.</small>
+        <small>
+          Supported formats: .xlsx, .xls, .csv, .pdf. Maximum 100 MB.
+        </small>
 
         <button
           className="task-button"
