@@ -5,7 +5,8 @@ export type Section =
   | "workflows"
   | "users"
   | "tasks"
-  | "report-uploads";
+  | "report-uploads"
+  | "report-processing";
 export type WorkflowStatus = "active" | "draft" | "attention";
 export type WorkflowStepType = "trigger" | "search" | "loop" | "create" | "email" | "update";
 

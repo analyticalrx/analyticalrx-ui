@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { parsePharmacies } from "@/lib/tasks";
 
@@ -12,14 +12,7 @@ type Pharmacy = {
   displayName: string;
 };
 
-type UploadStatus = {
-  uploadId: number;
-  status: "QUEUED" | "SAVED" | "PROCESSING" | "PROCESSED" | "FAILED";
-  committedRowCount?: number | null;
-  error?: string | null;
-};
-
-export function ReportUpload() {
+export function ReportUpload({ onViewProcessing }: { onViewProcessing: () => void }) {
   const { apiFetch } = useAuth();
 
   const [pharmacies, setPharmacies] = useState<Pharmacy[]>([]);
@@ -32,15 +25,8 @@ export function ReportUpload() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const [upload, setUpload] = useState<UploadStatus | null>(null);
-  const [pollError, setPollError] = useState("");
-
-  const pending =
-    upload !== null &&
-    upload.status !== "PROCESSED" &&
-    upload.status !== "FAILED";
-
-  const uploadId = pending ? upload.uploadId : null;
+  const [confirmation, setConfirmation] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -98,60 +84,11 @@ export function ReportUpload() {
     return () => controller.abort();
   }, [apiFetch]);
 
-  useEffect(() => {
-    if (uploadId === null) return;
-
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-
-    async function poll() {
-      try {
-        const response = await apiFetch(
-          `/api/report-uploads/${uploadId}`,
-          { signal: controller.signal }
-        );
-
-        if (!response.ok) {
-          throw new Error("Unable to retrieve upload status.");
-        }
-
-        const result: UploadStatus = await response.json();
-
-        if (controller.signal.aborted) return;
-
-        setUpload(result);
-        setPollError("");
-
-        if (
-          result.status !== "PROCESSED" &&
-          result.status !== "FAILED"
-        ) {
-          timer = setTimeout(poll, 3000);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setPollError(
-            "Status temporarily unavailable. Retrying..."
-          );
-
-          timer = setTimeout(poll, 5000);
-        }
-      }
-    }
-
-    timer = setTimeout(poll, 3000);
-
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [uploadId, apiFetch]);
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
-    if (uploading || pending) return;
+    if (uploading) return;
 
     if (!pharmacyKey || !reportType || !file) {
       setError("Select a pharmacy, report type and file.");
@@ -171,8 +108,7 @@ export function ReportUpload() {
     }
 
     setUploading(true);
-    setUpload(null);
-    setPollError("");
+    setConfirmation("");
 
     try {
       const formData = new FormData();
@@ -201,16 +137,15 @@ export function ReportUpload() {
         return;
       }
 
-      const result: UploadStatus = await response.json();
-
-      if (
-        !Number.isSafeInteger(result.uploadId) ||
-        result.uploadId <= 0
-      ) {
-        throw new Error("Invalid upload ID.");
-      }
-
-      setUpload(result);
+      const result = await response.json().catch(() => null);
+      const uploadId = result?.uploadId;
+      setConfirmation(
+        Number.isSafeInteger(uploadId) && uploadId > 0
+          ? `Upload #${uploadId} received. Processing in the background.`
+          : "Upload received. Processing in the background."
+      );
+      setFile(null);
+      if (fileInput.current) fileInput.current.value = "";
     } catch {
       setError(
         "Upload could not be confirmed. Check before retrying."
@@ -240,13 +175,29 @@ export function ReportUpload() {
 
       {error && <p role="alert">{error}</p>}
 
+      <div className={confirmation ? "report-upload-banner" : undefined}>
+        <div role="status">
+          {confirmation && (
+            <>
+              <p><strong>{confirmation}</strong></p>
+              <p>You can upload more reports while this one is being processed.</p>
+            </>
+          )}
+        </div>
+        {confirmation && (
+          <button type="button" className="task-button secondary" onClick={onViewProcessing}>
+            View report processing
+          </button>
+        )}
+      </div>
+
       <form onSubmit={handleSubmit} className="report-upload-form">
         <label>
           Pharmacy
           <select
             required
             value={pharmacyKey}
-            disabled={loading || uploading || pending}
+            disabled={loading || uploading}
             onChange={(event) => setPharmacyKey(event.target.value)}
           >
             <option value="">Select a pharmacy</option>
@@ -267,7 +218,7 @@ export function ReportUpload() {
           <select
             required
             value={reportType}
-            disabled={loading || uploading || pending}
+            disabled={loading || uploading}
             onChange={(event) => setReportType(event.target.value)}
           >
             <option value="">Select a report type</option>
@@ -283,10 +234,11 @@ export function ReportUpload() {
         <label>
           Report file
           <input
+            ref={fileInput}
             type="file"
             accept=".xlsx,.xls,.csv,.pdf"
             required
-            disabled={uploading || pending}
+            disabled={uploading}
             onChange={(event) => {
               setFile(event.target.files?.[0] ?? null);
               setError("");
@@ -304,7 +256,6 @@ export function ReportUpload() {
           disabled={
             loading ||
             uploading ||
-            pending ||
             !pharmacyKey ||
             !reportType ||
             !file
@@ -313,37 +264,6 @@ export function ReportUpload() {
           {uploading ? "Uploading..." : "Upload report"}
         </button>
       </form>
-
-      {upload && (
-        <section className="report-upload-status" aria-live="polite">
-          <h3>Upload #{upload.uploadId}</h3>
-
-          {(upload.status === "QUEUED" ||
-            upload.status === "SAVED") && (
-            <p>Queued for processing...</p>
-          )}
-
-          {upload.status === "PROCESSING" && (
-            <p>Processing report...</p>
-          )}
-
-          {upload.status === "PROCESSED" && (
-            <p>
-              Report saved successfully.{" "}
-              {upload.committedRowCount ?? 0} rows committed.
-            </p>
-          )}
-
-          {upload.status === "FAILED" && (
-            <p role="alert">
-              Report processing failed. Check the report format
-              or contact your administrator.
-            </p>
-          )}
-
-          {pollError && <p>{pollError}</p>}
-        </section>
-      )}
     </section>
   );
 }

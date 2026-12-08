@@ -44,11 +44,107 @@
   align-self: flex-start;
 }
 
-.report-upload-status {
-  margin-top: 24px;
-  padding: 16px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+.report-upload-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--green-pale);
+  color: var(--green-dark);
+}
+
+.report-upload-banner p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.report-upload-banner p + p {
+  margin-top: 4px;
+}
+
+.report-processing-panel {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+}
+
+.report-processing-header,
+.report-processing-header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.report-processing-header {
+  justify-content: space-between;
+}
+
+.report-processing-header h2 {
+  margin: 0;
+}
+
+.report-processing-table-scroll {
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.report-processing-table-scroll:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.report-processing-table-scroll table {
+  width: 100%;
+  min-width: 580px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.report-processing-table-scroll th,
+.report-processing-table-scroll td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.report-processing-table-scroll thead th {
+  color: var(--muted);
+}
+
+.report-processing-report {
+  text-transform: capitalize;
+}
+
+.report-processing-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.report-processing-status.processed {
+  background: var(--green-pale);
+  color: var(--green-dark);
+}
+
+.report-processing-status.failed {
+  background: #fff0f3;
+  color: #9e2945;
+}
+
+.report-processing-error {
+  max-width: 22ch;
+  margin: 6px 0 0;
+  color: var(--muted);
 }
 
 @media (max-width: 600px) {
