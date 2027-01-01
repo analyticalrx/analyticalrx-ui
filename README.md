@@ -2,7 +2,7 @@
 
 AnalyticalRx UI is the frontend for a multi-tenant pharmacy operations platform. It lets users sign in through the Data Platform backend and opens a workspace based on the verified role in their JWT. Owners can view portfolio dashboards, explore the workflow studio, and prepare individual or bulk user additions.
 
-The project uses Next.js 16.3.1 (App Router), React 19, TypeScript, and `jose` for server-side JWT verification. Authentication is connected to the backend. Dashboards default to unavailable states with optional, clearly labeled sample previews. Workflows and user administration remain frontend previews.
+The project uses Next.js 16.3.1 (App Router), React 19, TypeScript, and `jose` for server-side JWT verification. Authentication, tasks, and V2 role dashboards (`owner`, `store_manager`, `pharmacist`, `technician`, `bookkeeper`) are connected to the Data Platform backend via server-side JWT-verified proxy routes, with optional clearly labeled sample previews. Workflows and user administration remain frontend previews.
 
 ## Documentation
 
@@ -27,6 +27,7 @@ AWS/database setup and backend contracts rather than copying their instructions.
 | `components/task-management.tsx` | Live task list, creation, details, status updates, and comments, available from every role's navigation. |
 | `lib/tasks.ts`, `app/api/tasks/` | Task contracts, validation, and authenticated backend forwarding. |
 | `app/api/me/`, `app/api/pharmacies/` | Current effective permissions and accessible pharmacy choices. |
+| `app/api/dashboards/[dashboard]/`, `lib/dashboards.ts`, `components/role-dashboard.tsx` | Authenticated proxy and live V2 dashboard views (`owner`, `store-manager`, `pharmacist`, `finance`, `top-drugs`, `refills-due`) showing Rx volume, pickups, revenue, payers, top drugs, and refills due. |
 | `lib/user-management.ts` | User validation, CSV parsing, duplicate detection, and allowed assignment roles. |
 | `public/samples/users.csv` | Downloadable example for bulk user import. |
 | `app/api/auth/` | Frontend server routes for backend login/logout and bearer session verification. |
