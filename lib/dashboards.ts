@@ -129,3 +129,182 @@ export function formatValue(value: string | number | null | undefined, type?: Va
   if (typeof value === "string") return value;
   return type === "currency" ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value) : value.toLocaleString("en-US");
 }
+
+export interface LiveDashboardMetrics {
+  eventCount: number | null;
+  billedEventCount: number | null;
+  rejectedEventCount: number | null;
+  reversedEventCount: number | null;
+  openTaskCount: number;
+  overdueTaskCount: number;
+  totalRxCount: number | null;
+  pickedUpRxCount: number | null;
+  notPickedUpRxCount: number | null;
+  uniquePatientCount: number | null;
+  totalRevenue: number | null;
+  insurancePaidAmount: number | null;
+  patientCopayAmount: number | null;
+  refillsDueToday: number | null;
+  refillsDueTomorrow: number | null;
+  refillsDueThisWeek: number | null;
+  openIdentityReviewCount: number;
+}
+
+export interface LiveDashboardStore {
+  pharmacyKey: string;
+  displayName: string;
+  dataStatus: string;
+  metrics: LiveDashboardMetrics;
+}
+
+export interface LiveTopDrug {
+  ndc: string | null;
+  drugName: string;
+  fillCount: number;
+  totalQuantity: number;
+  totalRevenue: number;
+}
+
+export interface LivePayerSummary {
+  payerName: string;
+  payerBin: string | null;
+  payerPcn: string | null;
+  claimCount: number;
+  billedAmount: number;
+  paidAmount: number;
+  copayAmount: number;
+}
+
+export interface LiveDashboardResponse {
+  dashboardId: string;
+  generatedAt: string;
+  filters: { startDate: string; endDate: string; pharmacyKey: string | null };
+  dataStatus: string;
+  latestBusinessDate: string | null;
+  latestImportedAt: string | null;
+  totals: LiveDashboardMetrics;
+  stores: LiveDashboardStore[];
+  trend: { date: string; eventCount: number }[];
+  topDrugs: LiveTopDrug[];
+  topPayers: LivePayerSummary[];
+}
+
+export interface LiveKpiCard {
+  title: string;
+  value: number | null;
+  type: ValueType;
+  help: string;
+}
+
+export function liveDashboardEndpoint(role: Role): string | null {
+  switch (role) {
+    case "owner": return "owner";
+    case "store_manager": return "store-manager";
+    case "pharmacist":
+    case "technician": return "pharmacist";
+    case "bookkeeper": return "finance";
+    default: return null;
+  }
+}
+
+export function buildLiveKpiCards(role: Role, totals: LiveDashboardMetrics): LiveKpiCard[] {
+  if (role === "bookkeeper") {
+    return [
+      { title: "Total revenue", value: totals.totalRevenue, type: "currency", help: "Net total across non-reversed V2 prescription fills." },
+      { title: "Insurance paid", value: totals.insurancePaidAmount, type: "currency", help: "Recorded insurance payments from event_payment." },
+      { title: "Patient copay", value: totals.patientCopayAmount, type: "currency", help: "Recorded patient responsibility and copay amounts." },
+      { title: "Billed claims", value: totals.billedEventCount, type: "number", help: "Claim billed events in the selected date range." },
+    ];
+  }
+  if (role === "pharmacist" || role === "technician") {
+    return [
+      { title: "Total Rxs", value: totals.totalRxCount, type: "number", help: "Distinct prescription fills in the selected date range." },
+      { title: "Picked up Rxs", value: totals.pickedUpRxCount, type: "number", help: "Fills with confirmed pickup events." },
+      { title: "Not picked up", value: totals.notPickedUpRxCount, type: "number", help: "Active non-reversed fills awaiting patient pickup." },
+      { title: "Refills due today", value: totals.refillsDueToday, type: "number", help: "Unpicked-up refills due today from latest Refills Due report." },
+    ];
+  }
+  return [
+    { title: "Total Rxs", value: totals.totalRxCount, type: "number", help: "Distinct prescription fills across accessible pharmacies." },
+    { title: "Total revenue", value: totals.totalRevenue, type: "currency", help: "Net total across non-reversed V2 prescription fills." },
+    { title: "Refills due today", value: totals.refillsDueToday, type: "number", help: "Reconciled refills due today (this week: " + formatValue(totals.refillsDueThisWeek, "number") + ")." },
+    { title: "Not picked up", value: totals.notPickedUpRxCount, type: "number", help: "Active fills awaiting pickup · " + totals.openIdentityReviewCount + " identity reviews open." },
+  ];
+}
+
+export function mapLiveDashboardToRows(role: Role, data: LiveDashboardResponse): DashboardRow[] {
+  const dateLabel = data.latestBusinessDate ?? data.filters.endDate;
+  if (role === "bookkeeper") {
+    return (data.topPayers ?? []).map((payer, idx) => ({
+      id: `live-payer-${idx}`,
+      entity: payer.payerName,
+      date: dateLabel,
+      status: "Available",
+      values: {
+        payer: payer.payerName,
+        paymentType: payer.payerBin ? `BIN ${payer.payerBin}` : "Cash / Direct",
+        billed: payer.billedAmount ?? 0,
+        paid: payer.paidAmount ?? 0,
+        missing: 0,
+      },
+    }));
+  }
+
+  return (data.stores ?? []).map((store): DashboardRow => {
+    const m = store.metrics;
+    const statusLabel = store.dataStatus === "AVAILABLE" ? "Available"
+      : store.dataStatus === "PARTIAL" ? "Needs review" : "No data";
+    if (role === "store_manager") {
+      return {
+        id: `live-store-${store.pharmacyKey}`,
+        entity: store.displayName,
+        date: dateLabel,
+        status: statusLabel,
+        values: {
+          events: m.eventCount ?? 0,
+          pickups: m.pickedUpRxCount ?? 0,
+          rejected: m.rejectedEventCount ?? 0,
+          review: m.openIdentityReviewCount,
+        },
+      };
+    }
+    if (role === "pharmacist") {
+      return {
+        id: `live-store-${store.pharmacyKey}`,
+        entity: store.displayName,
+        date: dateLabel,
+        status: statusLabel,
+        values: {
+          pending: m.notPickedUpRxCount ?? 0,
+          verified: m.pickedUpRxCount ?? 0,
+          rejected: m.rejectedEventCount ?? 0,
+        },
+      };
+    }
+    if (role === "technician") {
+      return {
+        id: `live-store-${store.pharmacyKey}`,
+        entity: store.displayName,
+        date: dateLabel,
+        status: statusLabel,
+        values: {
+          ready: m.notPickedUpRxCount ?? 0,
+          blocked: m.openIdentityReviewCount,
+          pickups: m.pickedUpRxCount ?? 0,
+        },
+      };
+    }
+    return {
+      id: `live-store-${store.pharmacyKey}`,
+      entity: store.displayName,
+      date: dateLabel,
+      status: statusLabel,
+      values: {
+        events: m.eventCount ?? 0,
+        paid: m.totalRevenue ?? 0,
+        rejected: m.rejectedEventCount ?? 0,
+        review: m.openIdentityReviewCount,
+      },
+    };
+  });
+}

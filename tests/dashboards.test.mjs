@@ -19,7 +19,7 @@ function load(path) {
   vm.runInNewContext(compiled, { module, exports: module.exports, Date, Intl, require: (name) => name.startsWith("@/") ? load(name.slice(2)) : require(name) });
   cache.set(path, module.exports); return module.exports;
 }
-const { dashboardSpecs, sampleRows, filterRows, cardValue } = load("lib/dashboards");
+const { dashboardSpecs, sampleRows, filterRows, cardValue, liveDashboardEndpoint, buildLiveKpiCards, mapLiveDashboardToRows } = load("lib/dashboards");
 const { supportedRoles } = load("lib/types");
 const { RoleDashboard } = load("components/role-dashboard");
 const filters = { startDate: "2026-09-01", endDate: "2026-10-03", entity: "all", status: "all", search: "" };
@@ -68,4 +68,62 @@ test("operations and platform layouts omit ungranted financial or patient fields
       assert.ok(!Object.keys(row.values).some((key) => /password|patient|rx_no|refill_no|schema_name/.test(key)));
     }
   }
+});
+
+test("live V2 dashboard adapter maps endpoints, KPI cards, and store/payer rows cleanly", () => {
+  assert.equal(liveDashboardEndpoint("owner"), "owner");
+  assert.equal(liveDashboardEndpoint("store_manager"), "store-manager");
+  assert.equal(liveDashboardEndpoint("pharmacist"), "pharmacist");
+  assert.equal(liveDashboardEndpoint("technician"), "pharmacist");
+  assert.equal(liveDashboardEndpoint("bookkeeper"), "finance");
+  assert.equal(liveDashboardEndpoint("internal_platform_admin"), null);
+
+  const livePayload = {
+    dashboardId: "owner",
+    generatedAt: "2027-01-01T12:00:00Z",
+    filters: { startDate: "2026-12-03", endDate: "2027-01-01", pharmacyKey: null },
+    dataStatus: "AVAILABLE",
+    latestBusinessDate: "2027-01-01",
+    latestImportedAt: "2027-01-01T12:00:00Z",
+    totals: {
+      eventCount: 23, billedEventCount: 5, rejectedEventCount: 0, reversedEventCount: 0,
+      openTaskCount: 1, overdueTaskCount: 0, totalRxCount: 8, pickedUpRxCount: 2,
+      notPickedUpRxCount: 6, uniquePatientCount: 7, totalRevenue: 312.5,
+      insurancePaidAmount: 210.0, patientCopayAmount: 102.5,
+      refillsDueToday: 4, refillsDueTomorrow: 3, refillsDueThisWeek: 12,
+      openIdentityReviewCount: 0,
+    },
+    stores: [{
+      pharmacyKey: "sim-primerx-store",
+      displayName: "PrimeRx Simulator Test Pharmacy",
+      dataStatus: "AVAILABLE",
+      metrics: {
+        eventCount: 23, billedEventCount: 5, rejectedEventCount: 0, reversedEventCount: 0,
+        openTaskCount: 1, overdueTaskCount: 0, totalRxCount: 8, pickedUpRxCount: 2,
+        notPickedUpRxCount: 6, uniquePatientCount: 7, totalRevenue: 312.5,
+        insurancePaidAmount: 210.0, patientCopayAmount: 102.5,
+        refillsDueToday: 4, refillsDueTomorrow: 3, refillsDueThisWeek: 12,
+        openIdentityReviewCount: 0,
+      },
+    }],
+    trend: [{ date: "2027-01-01", eventCount: 23 }],
+    topDrugs: [{ ndc: "00093718001", drugName: "Atorvastatin 20mg", fillCount: 8, totalQuantity: 240, totalRevenue: 312.5 }],
+    topPayers: [{ payerName: "Fargate Synthetic Plan", payerBin: "610099", payerPcn: "FGDEV", claimCount: 2, billedAmount: 128.4, paidAmount: 98.4, copayAmount: 30.0 }],
+  };
+
+  const ownerCards = buildLiveKpiCards("owner", livePayload.totals);
+  assert.equal(ownerCards[0].value, 8);
+  assert.equal(ownerCards[1].value, 312.5);
+  assert.equal(ownerCards[2].value, 4);
+  assert.equal(ownerCards[3].value, 6);
+
+  const ownerRows = mapLiveDashboardToRows("owner", livePayload);
+  assert.equal(ownerRows.length, 1);
+  assert.equal(ownerRows[0].values.events, 23);
+  assert.equal(ownerRows[0].values.paid, 312.5);
+
+  const financeRows = mapLiveDashboardToRows("bookkeeper", livePayload);
+  assert.equal(financeRows.length, 1);
+  assert.equal(financeRows[0].entity, "Fargate Synthetic Plan");
+  assert.equal(financeRows[0].values.paid, 98.4);
 });
