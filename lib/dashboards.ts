@@ -196,6 +196,10 @@ export interface LiveKpiCard {
   help: string;
 }
 
+/**
+ * Maps a verified UI role to its corresponding backend V2 dashboard route slug
+ * (under /api/dashboards/{slug}), or null for roles that are still preview-only.
+ */
 export function liveDashboardEndpoint(role: Role): string | null {
   switch (role) {
     case "owner": return "owner";
@@ -207,6 +211,12 @@ export function liveDashboardEndpoint(role: Role): string | null {
   }
 }
 
+/**
+ * Builds the 4 role-tailored top-level KPI cards from the V2 backend totals payload:
+ * - bookkeeper: Total revenue, Insurance paid, Patient copay, Billed claims
+ * - pharmacist / technician: Total Rxs, Picked up Rxs, Not picked up, Refills due today
+ * - owner / store_manager: Total Rxs, Total revenue, Refills due today, Not picked up
+ */
 export function buildLiveKpiCards(role: Role, totals: LiveDashboardMetrics): LiveKpiCard[] {
   if (role === "bookkeeper") {
     return [
@@ -232,6 +242,11 @@ export function buildLiveKpiCards(role: Role, totals: LiveDashboardMetrics): Liv
   ];
 }
 
+/**
+ * Adapts a live V2 dashboard response into table/chart {@link DashboardRow} records
+ * matching each role's column layout (payer rows for bookkeeper; per-pharmacy rows for
+ * owner, store_manager, pharmacist, and technician).
+ */
 export function mapLiveDashboardToRows(role: Role, data: LiveDashboardResponse): DashboardRow[] {
   const dateLabel = data.latestBusinessDate ?? data.filters.endDate;
   if (role === "bookkeeper") {

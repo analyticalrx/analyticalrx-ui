@@ -11,6 +11,12 @@ const ALLOWED_DASHBOARDS = new Set([
 
 const ALLOWED_PARAMS = ["startDate", "endDate", "pharmacyKey", "limit"] as const;
 
+/**
+ * Server-side authenticated proxy for V2 dashboard APIs.
+ * Validates the requested dashboard slug against an explicit allowlist, forwards only
+ * safe query parameters (startDate, endDate, pharmacyKey, limit), and delegates JWT
+ * verification + backend forwarding to {@link proxyBackend}.
+ */
 export async function GET(
   request: Request,
   context: { params: Promise<{ dashboard: string }> }

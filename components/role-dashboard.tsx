@@ -17,6 +17,11 @@ import {
 import { roleLabels } from "@/lib/data";
 import type { Role } from "@/lib/types";
 
+/**
+ * Shared role-aware dashboard workspace. Automatically fetches live V2 KPIs from
+ * `/api/dashboards/{endpoint}` when the role is backed by the Data Platform API,
+ * while letting users toggle clearly labeled sample data previews or filter by date/store/status.
+ */
 export function RoleDashboard({ role, tenantId }: { role: Role; tenantId?: string }) {
   const auth = useOptionalAuth();
   const apiFetch = auth?.apiFetch;

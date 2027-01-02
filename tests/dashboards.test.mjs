@@ -70,6 +70,8 @@ test("operations and platform layouts omit ungranted financial or patient fields
   }
 });
 
+// Verifies the V2 live dashboard adapter: role-to-endpoint mapping, role-specific KPI card values,
+// and store/payer row projection without exposing any raw PHI fields.
 test("live V2 dashboard adapter maps endpoints, KPI cards, and store/payer rows cleanly", () => {
   assert.equal(liveDashboardEndpoint("owner"), "owner");
   assert.equal(liveDashboardEndpoint("store_manager"), "store-manager");
