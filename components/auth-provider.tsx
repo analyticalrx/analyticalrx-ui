@@ -130,3 +130,7 @@ export function useAuth() {
   if (!value) throw new Error("AuthProvider is required");
   return value;
 }
+
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}

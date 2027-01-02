@@ -2,7 +2,7 @@
 
 AnalyticalRx UI is the frontend for a multi-tenant pharmacy operations platform. It lets users sign in through the Data Platform backend and opens a workspace based on the verified role in their JWT. Owners can view portfolio dashboards, explore the workflow studio, and prepare individual or bulk user additions.
 
-The project uses Next.js 16.3.1 (App Router), React 19, TypeScript, and `jose` for server-side JWT verification. Authentication is connected to the backend. Dashboards default to unavailable states with optional, clearly labeled sample previews. Workflows and user administration remain frontend previews.
+The project uses Next.js 16.3.1 (App Router), React 19, TypeScript, and `jose` for server-side JWT verification. Authentication, tasks, and V2 role dashboards (`owner`, `store_manager`, `pharmacist`, `technician`, `bookkeeper`) are connected to the Data Platform backend via server-side JWT-verified proxy routes, with optional clearly labeled sample previews. Workflows and user administration remain frontend previews.
 
 ## Documentation
 
@@ -16,6 +16,16 @@ AWS/database setup and backend contracts rather than copying their instructions.
 
 ## Main components
 
+### Live V2 Dashboard Reading Map
+
+To trace how a signed-in user loads live V2 pharmacy KPIs from the Data Platform backend:
+
+1. `components/auth-provider.tsx` — exposes `apiFetch`, which attaches `Authorization: Bearer <token>` and handles session expiry cleanly.
+2. `app/api/dashboards/[dashboard]/route.ts` — server-side Next.js proxy that allowlists dashboard slugs (`owner`, `store-manager`, `pharmacist`, `finance`, `top-drugs`, `refills-due`) and forwards safe query params after JWT verification.
+3. `lib/dashboards.ts` — maps each verified role to its endpoint (`liveDashboardEndpoint`), builds role-specific KPI cards (`buildLiveKpiCards`), and projects store/payer rows (`mapLiveDashboardToRows`).
+4. `components/role-dashboard.tsx` — fetches live data for the active date range, renders KPI cards, charts, Top Drugs / Top Payers panels, and supports toggling sample previews.
+5. `tests/dashboards.test.mjs` — verifies role layouts, filters, PHI-free columns, and live V2 response mapping.
+
 | Component / folder | Purpose |
 | --- | --- |
 | `app/layout.tsx` | Shared page layout, global styles, and authentication provider. |
@@ -27,6 +37,7 @@ AWS/database setup and backend contracts rather than copying their instructions.
 | `components/task-management.tsx` | Live task list, creation, details, status updates, and comments, available from every role's navigation. |
 | `lib/tasks.ts`, `app/api/tasks/` | Task contracts, validation, and authenticated backend forwarding. |
 | `app/api/me/`, `app/api/pharmacies/` | Current effective permissions and accessible pharmacy choices. |
+| `app/api/dashboards/[dashboard]/`, `lib/dashboards.ts`, `components/role-dashboard.tsx` | Authenticated proxy and live V2 dashboard views (`owner`, `store-manager`, `pharmacist`, `finance`, `top-drugs`, `refills-due`) showing Rx volume, pickups, revenue, payers, top drugs, and refills due. |
 | `lib/user-management.ts` | User validation, CSV parsing, duplicate detection, and allowed assignment roles. |
 | `public/samples/users.csv` | Downloadable example for bulk user import. |
 | `app/api/auth/` | Frontend server routes for backend login/logout and bearer session verification. |
